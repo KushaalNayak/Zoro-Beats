@@ -1,186 +1,363 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
+<head>
     <meta charset="UTF-8">
-    <title>ZoroBeats – Listen Together</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    <title>ZoroBeats - Listen Together, Feel Together</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="index.css">
-    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js" defer></script>
-  </head>
-  <body>
-    <div class="container">
-      <h1>ZoroBeats</h1>wa
-      <h2>Real-Time Music Sync Room</h2>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <i class="fas fa-music"></i>
+                <span>ZoroBeats</span>
+            </div>
+            <div class="nav-actions">
+                <button class="btn-secondary" onclick="scrollToLogin()">Login</button>
+            </div>
+        </div>
+    </nav>
 
-      <section class="room-join-section">
-        <label for="roomId">Enter Room ID:</label>
-        <input type="text" id="roomId" placeholder="e.g. room1" autocomplete="off" />
-        <button id="joinBtn" type="button">Join Room</button>
-        <div id="roomStatus" aria-live="polite"></div>
-      </section>
-
-      <div id="controls" style="display: none;">
-        <section class="youtube-section">
-          <h3 style="color: #fff;">
-            <i class="fab fa-youtube" style="color: red;"></i> YouTube
-          </h3>
-          <label for="youtubeSearch">Search for a song/video:</label>
-          <input type="text" id="youtubeSearch" placeholder="Type song or artist name" />
-          <button id="searchYoutubeBtn" type="button">Search</button>
-          <div id="searchInfo" style="font-size: 0.95em; color: #64748b; margin-top: 6px;"></div>
-          <div id="searchResults" style="margin-top: 16px;"></div>
-          <div id="youtubePlayerContainer" style="margin-top: 18px;"></div>
-
-          <div class="player-controls">
-            <button id="playYoutubeBtn" type="button" style="display: none;">Play</button>
-            <button id="pauseYoutubeBtn" type="button" style="display: none;">Pause</button>
-          </div>
-
-          <footer class="footer">
-            &copy; Created by Kushaal Nayak
-          </footer>
-        </section>
-      </div>
-    </div>
-    <!-- YouTube IFrame API script -->
-    <script src="https://www.youtube.com/iframe_api"></script>
-
-    <!-- Main Script -->
-    <script>
-      const YOUTUBE_API_KEY = "AIzaSyBlssCoVb-tRcO1iUOdp6ABXMH2cwfhvOY";
-      const SOCKET_SERVER_URL = "http://localhost:3000";
-
-      const roomIdInput = document.getElementById("roomId");
-      const joinBtn = document.getElementById("joinBtn");
-      const roomStatus = document.getElementById("roomStatus");
-      const controls = document.getElementById("controls");
-      const youtubeSearch = document.getElementById("youtubeSearch");
-      const searchYoutubeBtn = document.getElementById("searchYoutubeBtn");
-      const searchResults = document.getElementById("searchResults");
-      const searchInfo = document.getElementById("searchInfo");
-      const youtubePlayerContainer = document.getElementById("youtubePlayerContainer");
-      const playYoutubeBtn = document.getElementById("playYoutubeBtn");
-      const pauseYoutubeBtn = document.getElementById("pauseYoutubeBtn");
-
-      let socket;
-      let room = "";
-      let player;
-
-      joinBtn.addEventListener("click", joinRoom);
-      youtubeSearch.addEventListener("keydown", function(e) {
-        if (e.key === "Enter") searchYoutube();
-      });
-      searchYoutubeBtn.addEventListener("click", searchYoutube);
-      playYoutubeBtn.addEventListener("click", playYoutube);
-      pauseYoutubeBtn.addEventListener("click", pauseYoutube);
-
-
-      function joinRoom() {
-        const enteredRoom = roomIdInput.value.trim();
-        if (!enteredRoom) {
-          roomStatus.textContent = "Please enter a valid Room ID.";
-          return;
-        }
-        room = enteredRoom;
-        if (!socket) {
-          socket = io(SOCKET_SERVER_URL);
-          setupSocketListeners();
-        }
-        socket.emit("join-room", room);
-        controls.style.display = "block";
-        roomStatus.textContent = `Joined room: ${room}`;
-      }
-
-      function searchYoutube() {
-        const query = youtubeSearch.value.trim();
-        if (!query) {
-          searchInfo.textContent = "Please enter a search term.";
-          searchResults.innerHTML = "";
-          return;
-        }
-        searchInfo.textContent = "";
-        searchResults.innerHTML = "Searching...";
-
-        fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=10&q=${encodeURIComponent(query)}&key=${YOUTUBE_API_KEY}`)
-          .then(response => response.json())
-          .then(data => {
-            if (!data.items || data.items.length === 0) {
-              searchResults.innerHTML = "No embeddable results found.";
-              return;
-            }
-            searchResults.innerHTML = data.items.map(item => `
-              <div class="yt-result-item" style="display:flex;align-items:center;margin-bottom:16px;padding-bottom:8px;border-bottom:1px solid #e5e7eb;">
-                <img 
-                  src="${item.snippet.thumbnails.medium.url}"
-                  alt="Thumbnail for ${item.snippet.title}"
-                  class="yt-thumb"
-                  style="width:90px;height:60px;object-fit:cover;border-radius:8px;cursor:pointer;"
-                  onclick="selectYoutubeVideo('${item.id.videoId}')"
-                />
-                <div style="margin-left:14px;">
-                  <div 
-                    style="font-weight:500;font-size:1.05em;cursor:pointer;color:#6366f1;"
-                    onclick="selectYoutubeVideo('${item.id.videoId}')"
-                  >${item.snippet.title}</div>
-                  <div style="font-size:0.95em;color:#64748b;">${item.snippet.channelTitle}</div>
+    <section class="hero">
+        <div class="hero-container">
+            <div class="hero-content">
+                <h1 class="hero-title">
+                    Unlock your new <span class="gradient-text">music intelligence</span>
+                </h1>
+                <p class="hero-subtitle">
+                    Real-time music synchronization. Every song. Detect early signs of connection. All for free.
+                </p>
+                <div class="hero-features">
+                    <div class="feature-item">
+                        <i class="fas fa-users"></i>
+                        <span>Listen with friends</span>
+                    </div>
+                    <div class="feature-item">
+                        <i class="fas fa-sync-alt"></i>
+                        <span>Perfect sync</span>
+                    </div>
+                    <div class="feature-item">
+                        <i class="fas fa-comments"></i>
+                        <span>Live chat</span>
+                    </div>
                 </div>
-              </div>
-            `).join("");
-          })
-          .catch(() => {
-            searchResults.innerHTML = "Error fetching results. Is your API key valid?";
-          });
-      }
+                <div class="hero-cta">
+                    <button class="btn-primary btn-large" onclick="scrollToLogin()">
+                        Start Listening
+                        <i class="fas fa-arrow-right"></i>
+                    </button>
+                    <p class="hero-note">Join thousands of music lovers worldwide</p>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <div class="music-visual">
+                    <div class="music-card">
+                        <div class="music-cover">
+                            <i class="fas fa-play"></i>
+                        </div>
+                        <div class="music-info">
+                            <h4>Now Playing</h4>
+                            <p>Your favorite song</p>
+                        </div>
+                    </div>
+                    <div class="floating-elements">
+                        <div class="floating-icon" style="--delay: 0s">
+                            <i class="fas fa-heart"></i>
+                        </div>
+                        <div class="floating-icon" style="--delay: 1s">
+                            <i class="fas fa-star"></i>
+                        </div>
+                        <div class="floating-icon" style="--delay: 2s">
+                            <i class="fas fa-music"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
 
-      window.selectYoutubeVideo = function(videoId) {
-        searchResults.innerHTML = "";
-        youtubePlayerContainer.innerHTML = '<div id="ytplayer"></div>';
-        playYoutubeBtn.style.display = "";
-        pauseYoutubeBtn.style.display = "";
+    <section id="features" class="features">
+        <div class="container">
+            <div class="section-header">
+                <h2>A music experience like never before</h2>
+                <p>From heart-pumping beats to soulful melodies, we synchronize every moment across all devices</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <h3>Group Listening</h3>
+                    <p>Create or join rooms with friends and family. Everyone hears the same beat, at the same time.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-sync-alt"></i>
+                    </div>
+                    <h3>Perfect Synchronization</h3>
+                    <p>Advanced algorithms ensure everyone's music is perfectly synchronized, no matter the distance.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-comments"></i>
+                    </div>
+                    <h3>Live Chat</h3>
+                    <p>Share reactions, emojis, and thoughts in real-time while the music plays.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-mobile-alt"></i>
+                    </div>
+                    <h3>Cross-Platform</h3>
+                    <p>Works seamlessly on desktop, tablet, and mobile devices. Your music follows you everywhere.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-youtube"></i>
+                    </div>
+                    <h3>YouTube Integration</h3>
+                    <p>Search and play any YouTube video. Your entire music library is just a search away.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-shield-alt"></i>
+                    </div>
+                    <h3>Secure & Private</h3>
+                    <p>Your music sessions are private and secure. Only invited friends can join your rooms.</p>
+                </div>
+            </div>
+        </div>
+    </section>
 
-        if (player) player.destroy();
+    <!-- Login Section -->
+    <section id="login" class="login-section">
+        <div class="container">
+            <div class="login-container">
+                <div class="form-container">
+                    <!-- Login Form -->
+                    <div class="form-section" id="loginForm">
+                        <div class="logo-section">
+                            <div class="logo">
+                                <i class="fas fa-music"></i>
+                                <span>ZoroBeats</span>
+                            </div>
+                            <p class="tagline">Listen Together, Feel Together</p>
+                        </div>
 
-        player = new YT.Player("ytplayer", {
-          height: "240",
-          width: "100%",
-          videoId: videoId,
-          playerVars: {
-            modestbranding: 1,
-            rel: 0,
-            controls: 1,
-            fs: 1,
-            iv_load_policy: 3,
-            disablekb: 0,
-            autoplay: 0
-          }
-        });
-      };
+                        <h2>Welcome Back</h2>
+                        <p class="subtitle">Sign in to continue to your music room</p>
 
-      function playYoutube() {
-        if (player && typeof player.playVideo === "function") {
-          player.playVideo();
-          if (socket && room) socket.emit("sync-play-youtube", room);
+                        <form id="loginFormElement">
+                            <div class="input-group">
+                                <div class="input-wrapper">
+                                    <i class="fas fa-envelope"></i>
+                                    <input type="email" id="loginEmail" placeholder="Email address" required>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <div class="input-wrapper">
+                                    <i class="fas fa-lock"></i>
+                                    <input type="password" id="loginPassword" placeholder="Password" required>
+                                    <button type="button" class="toggle-password" onclick="togglePassword('loginPassword')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="form-options">
+                                <label class="checkbox-wrapper">
+                                    <input type="checkbox" id="rememberMe">
+                                    <span class="checkmark"></span>
+                                    Remember me
+                                </label>
+                                <a href="#" class="forgot-password">Forgot password?</a>
+                            </div>
+
+                            <button type="submit" class="btn-primary">
+                                <span>Sign In</span>
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </form>
+
+                        <div class="divider">
+                            <span>or continue with</span>
+                        </div>
+
+                        <div class="social-login">
+                            <button class="btn-social google">
+                                <i class="fab fa-google"></i>
+                                <span>Google</span>
+                            </button>
+                            <button class="btn-social github">
+                                <i class="fab fa-github"></i>
+                                <span>GitHub</span>
+                            </button>
+                        </div>
+
+                        <p class="switch-form">
+                            Don't have an account? 
+                            <a href="#" onclick="switchForm('register')">Sign up</a>
+                        </p>
+                    </div>
+
+                    <!-- Register Form -->
+                    <div class="form-section hidden" id="registerForm">
+                        <div class="logo-section">
+                            <div class="logo">
+                                <i class="fas fa-music"></i>
+                                <span>ZoroBeats</span>
+                            </div>
+                            <p class="tagline">Join the music revolution</p>
+                        </div>
+
+                        <h2>Create Account</h2>
+                        <p class="subtitle">Start your musical journey today</p>
+
+                        <form id="registerFormElement">
+                            <div class="input-group">
+                                <div class="input-wrapper">
+                                    <i class="fas fa-user"></i>
+                                    <input type="text" id="registerName" placeholder="Full name" required>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <div class="input-wrapper">
+                                    <i class="fas fa-envelope"></i>
+                                    <input type="email" id="registerEmail" placeholder="Email address" required>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <div class="input-wrapper">
+                                    <i class="fas fa-lock"></i>
+                                    <input type="password" id="registerPassword" placeholder="Password" required>
+                                    <button type="button" class="toggle-password" onclick="togglePassword('registerPassword')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="input-group">
+                                <div class="input-wrapper">
+                                    <i class="fas fa-lock"></i>
+                                    <input type="password" id="confirmPassword" placeholder="Confirm password" required>
+                                    <button type="button" class="toggle-password" onclick="togglePassword('confirmPassword')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="form-options">
+                                <label class="checkbox-wrapper">
+                                    <input type="checkbox" id="agreeTerms" required>
+                                    <span class="checkmark"></span>
+                                    I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>
+                                </label>
+                            </div>
+
+                            <button type="submit" class="btn-primary">
+                                <span>Create Account</span>
+                                <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </form>
+
+                        <div class="divider">
+                            <span>or sign up with</span>
+                        </div>
+
+                        <div class="social-login">
+                            <button class="btn-social google">
+                                <i class="fab fa-google"></i>
+                                <span>Google</span>
+                            </button>
+                            <button class="btn-social github">
+                                <i class="fab fa-github"></i>
+                                <span>GitHub</span>
+                            </button>
+                        </div>
+
+                        <p class="switch-form">
+                            Already have an account? 
+                            <a href="#" onclick="switchForm('login')">Sign in</a>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Success Message -->
+                <div class="success-message hidden" id="successMessage">
+                    <div class="success-content">
+                        <div class="success-icon">
+                            <i class="fas fa-check-circle"></i>
+                        </div>
+                        <h3>Welcome to ZoroBeats!</h3>
+                        <p>You've successfully signed in. Redirecting to your music room...</p>
+                        <div class="loading-spinner">
+                            <div class="spinner"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-brand">
+                    <div class="logo">
+                        <i class="fas fa-music"></i>
+                        <span>ZoroBeats</span>
+                    </div>
+                    <p>Listen Together, Feel Together</p>
+                </div>
+                <div class="footer-links">
+                    <div class="footer-column">
+                        <h4>Support</h4>
+                        <a href="#">Help Center</a>
+                        <a href="#">Privacy Policy</a>
+                        <a href="#">Terms of Service</a>
+                        <a href="https://www.linkedin.com/in/kushaalbadavath/">Contact</a>
+                    </div>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2025 ZoroBeats. All rights reserved.</p>
+                <p> Designed by Kushaal Nayak</a></p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script src="login.js"></script>
+    <script src="audio-enhancer.js"></script>
+    <script>
+     
+        function scrollToLogin() {
+            const loginSection = document.getElementById('login');
+            const formContainer = loginSection.querySelector('.form-container');
+            formContainer.scrollIntoView({ 
+                behavior: 'smooth',
+                block: 'center'
+            });
         }
-      }
 
-      function pauseYoutube() {
-        if (player && typeof player.pauseVideo === "function") {
-          player.pauseVideo();
-          if (socket && room) socket.emit("sync-pause-youtube", room);
-        }
-      }
-
-      function setupSocketListeners() {
-        socket.on("play-youtube", () => {
-          if (player && typeof player.playVideo === "function") player.playVideo();
+      
+        window.addEventListener('scroll', function() {
+            const navbar = document.querySelector('.navbar');
+            if (window.scrollY > 100) {
+                navbar.classList.add('scrolled');
+            } else {
+                navbar.classList.remove('scrolled');
+            }
         });
-
-        socket.on("pause-youtube", () => {
-          if (player && typeof player.pauseVideo === "function") player.pauseVideo();
-        });
-      }
     </script>
-  </body>
+</body>
 </html>

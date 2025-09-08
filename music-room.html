@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZoroBeats - Music Room</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="music-room.css">
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js" defer></script>
+    <script src="https://www.youtube.com/iframe_api"></script>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <i class="fas fa-music"></i>
+                <span>ZoroBeats</span>
+            </div>
+            <div class="nav-user">
+                <div class="user-info">
+                    <i class="fas fa-user-circle"></i>
+                    <span id="userName">User</span>
+                </div>
+                <button class="btn-logout" onclick="logout()">
+                    <i class="fas fa-sign-out-alt"></i>
+                    Logout
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="main-container">
+        <!-- Welcome Section -->
+        <div class="welcome-section">
+            <div class="welcome-card">
+                <div class="welcome-header">
+                    <h2>Welcome to ZoroBeats!</h2>
+                    <p>Start your musical journey with friends</p>
+                </div>
+                
+                <div class="quick-actions">
+                    <div class="action-card">
+                        <div class="action-icon">
+                            <i class="fas fa-users"></i>
+                        </div>
+                        <h3>Join Room</h3>
+                        <p>Enter a room ID to connect with friends</p>
+                        <div class="room-input-group">
+                            <div class="input-wrapper">
+                                <i class="fas fa-door-open"></i>
+                                <input type="text" id="roomId" placeholder="Enter room ID (e.g., room1)" autocomplete="off" maxlength="20">
+                            </div>
+                            <button id="joinBtn" class="btn-primary">
+                                <i class="fas fa-sign-in-alt"></i>
+                                Join Room
+                            </button>
+                        </div>
+                        <div id="roomStatus" class="room-status"></div>
+                    </div>
+                    
+                    <div class="action-card">
+                        <div class="action-icon">
+                            <i class="fas fa-plus"></i>
+                        </div>
+                        <h3>Create Room</h3>
+                        <p>Generate a unique room and invite friends</p>
+                        <button id="createRoomBtn" class="btn-primary" onclick="createRoom()">
+                            <i class="fas fa-plus"></i>
+                            Create Room
+                        </button>
+                        <div id="createdRoomDisplay" class="created-room-display hidden">
+                            <label>Room ID:</label>
+                            <span id="createdRoomId"></span>
+                            <button class="btn-copy" onclick="copyCreatedRoomId()">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                            <p class="share-note">Share this Room ID with your friends!</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="popular-suggestions">
+                    <h3>Popular Songs to Try</h3>
+                    <div class="suggestion-chips">
+                        <span class="chip" onclick="searchSuggestion('Shape of You')">Shape of You</span>
+                        <span class="chip" onclick="searchSuggestion('Blinding Lights')">Blinding Lights</span>
+                        <span class="chip" onclick="searchSuggestion('Dance Monkey')">Dance Monkey</span>
+                        <span class="chip" onclick="searchSuggestion('Bad Guy')">Bad Guy</span>
+                        <span class="chip" onclick="searchSuggestion('Levitating')">Levitating</span>
+                        <span class="chip" onclick="searchSuggestion('Watermelon Sugar')">Watermelon Sugar</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+
+        <!-- Music Controls -->
+        <div id="musicControls" class="music-controls hidden">
+            <div class="controls-header">
+                <h3>
+                    <i class="fab fa-youtube" style="color: #ff0000;"></i>
+                    YouTube Music Player
+                </h3>
+                <div class="room-info">
+                    <i class="fas fa-users"></i>
+                    <span id="currentRoom">Room: <span id="roomName">-</span></span>
+                    <button class="btn-share-room" onclick="shareRoom()" title="Share room link">
+                        <i class="fas fa-share-alt"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Section -->
+            <div class="search-section">
+                <div class="search-input-group">
+                    <div class="input-wrapper">
+                        <i class="fas fa-search"></i>
+                        <input type="text" id="youtubeSearch" placeholder="Search for songs, artists, or videos">
+                    </div>
+                    <button id="searchYoutubeBtn" class="btn-secondary">
+                        <i class="fas fa-search"></i>
+                        Search
+                    </button>
+                </div>
+                <div id="searchInfo" class="search-info"></div>
+            </div>
+
+            <!-- Search Results -->
+            <div id="searchResults" class="search-results"></div>
+
+            <!-- YouTube Player -->
+            <div id="youtubePlayerContainer" class="player-container"></div>
+
+            <!-- Player Controls -->
+            <div class="player-controls">
+                <button id="playYoutubeBtn" class="btn-control" style="display: none;">
+                    <i class="fas fa-play"></i>
+                    Play
+                </button>
+                <button id="pauseYoutubeBtn" class="btn-control" style="display: none;">
+                    <i class="fas fa-pause"></i>
+                    Pause
+                </button>
+            </div>
+
+            <!-- Library & Recommendations -->
+            <div id="librarySection" class="library-section hidden">
+                <div class="library-header">
+                    <h3>
+                        <i class="fas fa-music"></i>
+                        Library & Recommendations
+                    </h3>
+                    <button class="btn-minimize" onclick="toggleLibrary()">
+                        <i class="fas fa-chevron-up"></i>
+                    </button>
+                </div>
+                
+                <div class="library-content">
+                    <!-- Recently Played -->
+                    <div class="library-section-group">
+                        <h4>Recently Played</h4>
+                        <div id="recentlyPlayed" class="library-grid">
+                            <!-- Recently played songs will be populated here -->
+                        </div>
+                    </div>
+                    
+                    <!-- Similar Songs -->
+                    <div class="library-section-group">
+                        <h4>Similar Songs</h4>
+                        <div id="similarSongs" class="library-grid">
+                            <!-- Similar songs will be populated here -->
+                        </div>
+                    </div>
+                    
+                    <!-- Popular Songs -->
+                    <div class="library-section-group">
+                        <h4>Popular Songs</h4>
+                        <div id="popularSongs" class="library-grid">
+                            <!-- Popular songs will be populated here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Section -->
+        <div id="chatSection" class="chat-section hidden">
+            <div class="chat-container">
+                <div class="chat-header">
+                    <h3>
+                        <i class="fas fa-comments"></i>
+                        Live Chat
+                    </h3>
+                    <div class="chat-status">
+                        <span class="status-dot"></span>
+                        <span id="onlineUsers">0 online</span>
+                    </div>
+                </div>
+                
+                <div class="chat-messages" id="chatMessages">
+                    <div class="welcome-message">
+                        <i class="fas fa-heart"></i>
+                        <p>Welcome to the music room! Start chatting with your friends while listening to music together.</p>
+                    </div>
+                </div>
+                
+                <div class="chat-input-container">
+                    <div class="chat-input-wrapper">
+                        <input type="text" id="chatInput" placeholder="Type your message..." maxlength="500">
+                        <button class="emoji-btn" onclick="toggleEmojiPicker()">
+                            <i class="far fa-smile"></i>
+                        </button>
+                        <button class="send-btn" onclick="sendMessage()">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Emoji Picker -->
+                    <div class="emoji-picker" id="emojiPicker">
+                        <div class="emoji-categories">
+                            <button class="emoji-category active" data-category="recent">😀</button>
+                            <button class="emoji-category" data-category="smileys">😊</button>
+                            <button class="emoji-category" data-category="hearts">❤️</button>
+                            <button class="emoji-category" data-category="music">🎵</button>
+                            <button class="emoji-category" data-category="nature">🌱</button>
+                        </div>
+                        <div class="emoji-grid" id="emojiGrid">
+                            <!-- Emojis will be populated by JavaScript -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Room Share Modal -->
+    <div id="shareModal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Share Room</h3>
+                <button class="modal-close" onclick="closeShareModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>Share this room with your friends so they can join and listen to music together!</p>
+                
+                <div class="share-options">
+                    <div class="share-option">
+                        <label>Room ID:</label>
+                        <div class="room-id-display">
+                            <span id="shareRoomId">-</span>
+                            <button class="btn-copy" onclick="copyRoomId()">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="share-option">
+                        <label>Direct Link:</label>
+                        <div class="room-link-display">
+                            <input type="text" id="shareRoomLink" readonly>
+                            <button class="btn-copy" onclick="copyRoomLink()">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="share-buttons">
+                    <button class="btn-share whatsapp" onclick="shareToWhatsApp()">
+                        <i class="fab fa-whatsapp"></i>
+                        WhatsApp
+                    </button>
+                    <button class="btn-share telegram" onclick="shareToTelegram()">
+                        <i class="fab fa-telegram"></i>
+                        Telegram
+                    </button>
+                    <button class="btn-share email" onclick="shareToEmail()">
+                        <i class="fas fa-envelope"></i>
+                        Email
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Floating Music Player (Background Mode) -->
+    <div id="floatingPlayer" class="floating-player hidden">
+        <div class="floating-player-content">
+            <div class="floating-player-info">
+                <div class="floating-thumbnail">
+                    <img id="floatingThumbnail" src="" alt="Song thumbnail">
+                    <div class="floating-play-overlay">
+                        <i class="fas fa-play"></i>
+                    </div>
+                </div>
+                <div class="floating-song-info">
+                    <div class="floating-song-title" id="floatingSongTitle">No song playing</div>
+                    <div class="floating-song-artist" id="floatingSongArtist">Unknown Artist</div>
+                </div>
+            </div>
+            <div class="floating-controls">
+                <button class="floating-btn" onclick="floatingPlayPause()" id="floatingPlayBtn">
+                    <i class="fas fa-play"></i>
+                </button>
+                <button class="floating-btn" onclick="floatingNext()">
+                    <i class="fas fa-forward"></i>
+                </button>
+                <button class="floating-btn" onclick="resetFloatingPlayerPosition()" title="Reset Position">
+                    <i class="fas fa-home"></i>
+                </button>
+                <button class="floating-btn" onclick="toggleFloatingPlayer()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="loading-content">
+            <div class="spinner"></div>
+            <p>Connecting to room...</p>
+        </div>
+    </div>
+
+    <script src="music-room.js"></script>
+</body>
+</html>
